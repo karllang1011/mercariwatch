@@ -105,6 +105,13 @@ def parse_item(html):
         if m:
             price = int(float(m.group(1).replace(",", "")))
 
+    # Fallback 2: a "price" field inside the page's embedded data
+    # (used by some page types, such as Mercari Shops)
+    if price is None:
+        m = re.search(r'"price"\s*:\s*"?(\d{2,7})"?', html)
+        if m:
+            price = int(m.group(1))
+
     return price, sold_out, name
 
 
@@ -120,8 +127,13 @@ def check_item(entry, state):
     price, sold_out, name = parse_item(r.text)
     label = name or url
     if price is None:
-        print(f"[warn] could not read price for {url} "
-              "(page may need a real browser; see notes in README)")
+        print(f"[warn] could not read price for {url}")
+        print(f"   diagnostics: HTTP {r.status_code}, {len(r.text)} chars, "
+              f"ld+json={'ld+json' in r.text}, "
+              f"next_data={'__NEXT_DATA__' in r.text}")
+        snippets = re.findall(r".{0,40}price.{0,60}", r.text, flags=re.I)[:4]
+        for s in snippets:
+            print("   hint:", s.replace("\n", " ")[:120])
         return
 
     print(f"{time.strftime('%H:%M:%S')}  ¥{price:>7,}  target ¥{target:,}  {label[:50]}")
