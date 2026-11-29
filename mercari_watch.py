@@ -105,9 +105,6 @@ def parse_item(html):
         if m:
             price = int(float(m.group(1).replace(",", "")))
 
-    if "売り切れ" in html and "売り切れました" in html:
-        sold_out = True
-
     return price, sold_out, name
 
 
@@ -130,6 +127,7 @@ def check_item(entry, state):
     print(f"{time.strftime('%H:%M:%S')}  ¥{price:>7,}  target ¥{target:,}  {label[:50]}")
 
     if sold_out:
+        print("   -> page says SOLD OUT / out of stock, no alert sent")
         return
 
     last_alert = state.get(url)
