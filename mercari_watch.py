@@ -51,12 +51,17 @@ def load_json(path, default):
 
 def notify(title, message, url):
     try:
-        requests.post(
+        r = requests.post(
             f"https://ntfy.sh/{NTFY_TOPIC}",
             data=message.encode("utf-8"),
             headers={"Title": title, "Click": url, "Priority": "high"},
             timeout=15,
         )
+        if r.status_code == 200:
+            print(f"[ok] notification sent to topic '{NTFY_TOPIC[:4]}...'")
+        else:
+            print(f"[warn] ntfy refused the notification: "
+                  f"HTTP {r.status_code} {r.text[:200]}")
     except requests.RequestException as e:
         print(f"[warn] notification failed: {e}")
 
