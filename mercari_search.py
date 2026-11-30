@@ -73,18 +73,24 @@ def run_search(page, s):
         time.sleep(2)
         # Results load as you scroll: scroll down several times so the
         # whole first pages of results are present before we read them.
-        last_count = 0
-        for _ in range(12):
-            page.mouse.wheel(0, 3000)
-            time.sleep(1.2)
-            count = page.evaluate(
-                "document.querySelectorAll("
-                "'a[href*=\"/item/m\"], a[href*=\"/shops/product/\"]').length"
-            )
-            if count >= 80 or (count == last_count and count > 0 and _ >= 3):
+        items = {}
+        stale = 0
+        for _ in range(25):
+            batch = page.evaluate(COLLECT_JS)
+            before = len(items)
+            for k, v in batch.items():
+                items.setdefault(k, v)
+            if len(items) == before:
+                stale += 1
+                if stale >= 3 and len(items) > 0:
+                    break
+            else:
+                stale = 0
+            if len(items) >= 100:
                 break
-            last_count = count
-        items = page.evaluate(COLLECT_JS)
+            page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+            page.mouse.wheel(0, 2500)
+            time.sleep(2)
     except Exception as ex:
         print(f"[warn] [{name}] could not load results: {str(ex)[:200]}")
         return
