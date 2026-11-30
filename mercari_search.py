@@ -86,8 +86,13 @@ def run_search(page, s):
                     break
             else:
                 stale = 0
+            print(f"   scroll {_}: {len(items)} listings so far")
             if len(items) >= 100:
                 break
+            try:
+                page.get_by_text("もっと見る").first.click(timeout=800)
+            except Exception:
+                pass
             page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
             page.mouse.wheel(0, 2500)
             time.sleep(2)
@@ -113,8 +118,14 @@ def run_search(page, s):
         )
         return
 
+    # Newest first: walk down from the top and stop at the first listing we
+    # already know. Everything above it is genuinely new.
     seen_set = set(seen)
-    new_ids = [i for i in ids if i not in seen_set]
+    new_ids = []
+    for i in ids:
+        if i in seen_set:
+            break
+        new_ids.append(i)
     print(f"[{name}] {len(new_ids)} new")
 
     for i in new_ids[:MAX_ALERTS_PER_SEARCH]:
@@ -140,7 +151,9 @@ def run_search(page, s):
 with sync_playwright() as p:
     browser = p.chromium.launch()
     context = browser.new_context(
-        locale="ja-JP", user_agent=mw.HEADERS["User-Agent"]
+        locale="ja-JP",
+        user_agent=mw.HEADERS["User-Agent"],
+        viewport={"width": 1280, "height": 5000},
     )
     page = context.new_page()
     for s in searches:
