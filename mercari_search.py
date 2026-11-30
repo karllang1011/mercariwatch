@@ -19,6 +19,7 @@ import os
 import re
 import time
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 import mercari_watch as mw
 from playwright.sync_api import sync_playwright
@@ -36,7 +37,11 @@ LINK_SELECTOR = 'a[href*="/item/m"], a[href*="/shops/product/"]'
 COLLECT_JS = r"""
 () => {
   const out = {};
-  document.querySelectorAll('a[href*="/item/m"], a[href*="/shops/product/"]').forEach(a => {
+  let anchors = document.querySelectorAll('[data-testid="item-cell"] a[href]');
+  if (anchors.length === 0) {
+    anchors = document.querySelectorAll('a[href*="/item/m"], a[href*="/shops/product/"]');
+  }
+  anchors.forEach(a => {
     const m = (a.getAttribute('href') || '').match(/\/(item\/m\d+|shops\/product\/[A-Za-z0-9]+)/);
     if (!m) return;
     const id = m[1];
@@ -87,7 +92,7 @@ def run_search(page, s):
             else:
                 stale = 0
             print(f"   scroll {_}: {len(items)} listings so far")
-            if len(items) >= 100:
+            if len(items) >= 60:
                 break
             try:
                 page.get_by_text("もっと見る").first.click(timeout=800)
@@ -100,8 +105,32 @@ def run_search(page, s):
         print(f"[warn] [{name}] could not load results: {str(ex)[:200]}")
         return
 
-    ids = list(items.keys())
-    print(f"[{name}] {len(ids)} listings on the page")
+    # Ignore anything outside the price range of the search (safety net
+    # against recommended / unrelated listings on the page).
+    qs = parse_qs(urlparse(url).query)
+
+    def _num(key):
+        try:
+            return int(qs[key][0])
+        except Exception:
+            return None
+
+    pmin, pmax = _num("price_min"), _num("price_max")
+
+    def in_range(i):
+        price, _t = parse_card(items[i])
+        if price is None:
+            return True
+        if pmax is not None and price > pmax:
+            return False
+        if pmin is not None and price < pmin:
+            return False
+        return True
+
+    all_ids = list(items.keys())
+    ids = [i for i in all_ids if in_range(i)]
+    print(f"[{name}] {len(all_ids)} listings on the page, "
+          f"{len(ids)} within your price range")
     if not ids:
         return
 
