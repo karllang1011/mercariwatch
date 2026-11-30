@@ -71,6 +71,19 @@ def run_search(page, s):
         page.goto(url, wait_until="domcontentloaded", timeout=30000)
         page.wait_for_selector(LINK_SELECTOR, timeout=25000)
         time.sleep(2)
+        # Results load as you scroll: scroll down several times so the
+        # whole first pages of results are present before we read them.
+        last_count = 0
+        for _ in range(12):
+            page.mouse.wheel(0, 3000)
+            time.sleep(1.2)
+            count = page.evaluate(
+                "document.querySelectorAll("
+                "'a[href*=\"/item/m\"], a[href*=\"/shops/product/\"]').length"
+            )
+            if count >= 80 or (count == last_count and count > 0 and _ >= 3):
+                break
+            last_count = count
         items = page.evaluate(COLLECT_JS)
     except Exception as ex:
         print(f"[warn] [{name}] could not load results: {str(ex)[:200]}")
