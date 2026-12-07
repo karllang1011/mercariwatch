@@ -1,0 +1,29 @@
+name: buyee-dryrun
+
+on:
+  workflow_dispatch:
+    inputs:
+      item_url:
+        description: "Buyee item address (https://buyee.jp/mercari/item/m...)"
+        required: true
+
+jobs:
+  dryrun:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install playwright
+
+      - name: Install browser
+        run: playwright install --with-deps chromium
+
+      - name: Dry run (never submits an order)
+        env:
+          ITEM_URL: ${{ github.event.inputs.item_url }}
+          BUYEE_STATE: ${{ secrets.BUYEE_STATE }}
+        run: python buyee_dryrun.py
